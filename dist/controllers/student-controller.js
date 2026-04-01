@@ -1,0 +1,40 @@
+import { studentListSchema, studentSchema } from '../services/schemas.js';
+import { StudentService } from '../services/student-service.js';
+import { getPagination } from '../utils/pagination.js';
+function routeId(request) {
+    return Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+}
+export class StudentController {
+    service;
+    constructor(service) {
+        this.service = service;
+    }
+    list = async (request, response) => {
+        const query = studentListSchema.parse(request.query);
+        const pagination = getPagination(query.page, query.pageSize);
+        const result = await this.service.list(pagination.page, pagination.pageSize, pagination.skip, {
+            search: query.search,
+            status: query.status,
+            planId: query.planId,
+        });
+        return response.status(200).json(result);
+    };
+    getById = async (request, response) => {
+        const result = await this.service.getById(routeId(request));
+        return response.status(200).json(result);
+    };
+    create = async (request, response) => {
+        const payload = studentSchema.parse(request.body);
+        const result = await this.service.create(payload);
+        return response.status(201).json(result);
+    };
+    update = async (request, response) => {
+        const payload = studentSchema.parse(request.body);
+        const result = await this.service.update(routeId(request), payload);
+        return response.status(200).json(result);
+    };
+    delete = async (request, response) => {
+        await this.service.delete(routeId(request));
+        return response.status(204).send();
+    };
+}
