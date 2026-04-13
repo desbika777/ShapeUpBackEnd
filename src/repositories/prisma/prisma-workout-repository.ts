@@ -44,6 +44,7 @@ export class PrismaWorkoutRepository implements IWorkoutRepository {
     const rawSearch = params.search?.trim();
 
     const where = {
+      ownerId: params.ownerId,
       ...(params.level ? { level: params.level } : {}),
       ...(params.studentId ? { studentId: params.studentId } : {}),
       ...(rawSearch ? {
@@ -69,9 +70,10 @@ export class PrismaWorkoutRepository implements IWorkoutRepository {
     return { data: items.map(mapWorkout), meta: meta(totalItems, params.page, params.pageSize) };
   }
 
-  async create(input: WorkoutInput) {
+  async create(ownerId: string, input: WorkoutInput) {
     const created = await prisma.workout.create({
       data: {
+        ownerId,
         ...input,
         startDate: new Date(input.startDate),
         endDate: new Date(input.endDate),
@@ -81,12 +83,12 @@ export class PrismaWorkoutRepository implements IWorkoutRepository {
     return mapWorkout(created);
   }
 
-  async findById(id: string) {
-    const workout = await prisma.workout.findUnique({ where: { id }, include: { student: true } });
+  async findById(ownerId: string, id: string) {
+    const workout = await prisma.workout.findFirst({ where: { id, ownerId }, include: { student: true } });
     return workout ? mapWorkout(workout) : null;
   }
 
-  async update(id: string, input: WorkoutInput) {
+  async update(_ownerId: string, id: string, input: WorkoutInput) {
     const updated = await prisma.workout.update({
       where: { id },
       data: {
@@ -99,16 +101,20 @@ export class PrismaWorkoutRepository implements IWorkoutRepository {
     return mapWorkout(updated);
   }
 
-  async delete(id: string) {
+  async delete(_ownerId: string, id: string) {
     await prisma.workout.delete({ where: { id } });
   }
 
-  async countAll() {
-    return prisma.workout.count();
+  async countAll(ownerId: string) {
+    return prisma.workout.count({ where: { ownerId } });
   }
 
-  async countByLevel() {
-    const grouped = await prisma.workout.groupBy({ by: ['level'], _count: { _all: true } });
+  async countByLevel(ownerId: string) {
+    const grouped = await prisma.workout.groupBy({
+      by: ['level'],
+      where: { ownerId },
+      _count: { _all: true },
+    });
     return grouped.map((item) => ({ level: item.level, workouts: item._count._all }));
   }
 }

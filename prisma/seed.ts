@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 async function main() {
   const passwordHash = await bcrypt.hash('ShapeUp@123', 10);
 
-  await prisma.user.upsert({
+  const admin = await prisma.user.upsert({
     where: { email: 'admin@shapeup.com' },
     update: {},
     create: {
@@ -20,6 +20,7 @@ async function main() {
   const plan = await prisma.plan.upsert({
     where: { id: 'seed-plan-premium' },
     update: {
+      ownerId: admin.id,
       name: 'Performance completa',
       description: 'Plano completo com acompanhamento continuo para evolucao e desempenho.',
       price: 249.9,
@@ -28,6 +29,7 @@ async function main() {
     },
     create: {
       id: 'seed-plan-premium',
+      ownerId: admin.id,
       name: 'Performance completa',
       description: 'Plano completo com acompanhamento continuo para evolucao e desempenho.',
       price: 249.9,
@@ -40,6 +42,7 @@ async function main() {
     where: { email: 'ana.silva@shapeup.com' },
     update: {},
     create: {
+      ownerId: admin.id,
       name: 'Ana Silva',
       email: 'ana.silva@shapeup.com',
       cpf: '39053344705',
@@ -53,6 +56,7 @@ async function main() {
 
   await prisma.workout.create({
     data: {
+      ownerId: admin.id,
       studentId: student.id,
       title: 'Treino A - Forca e Base',
       objective: 'Ganhar forca e consolidar execucao tecnica',

@@ -8,15 +8,15 @@ export class DashboardService {
     private readonly workoutRepository: IWorkoutRepository,
   ) {}
 
-  async getMetrics(): Promise<DashboardMetrics> {
+  async getMetrics(ownerId: string): Promise<DashboardMetrics> {
     const [students, activePlans, workouts, newStudentsThisMonth, studentsByPlan, workoutsByLevel, recentStudents] = await Promise.all([
-      this.studentRepository.countAll(),
-      this.planRepository.countActive(),
-      this.workoutRepository.countAll(),
-      this.studentRepository.countNewInCurrentMonth(),
-      this.planRepository.countStudentsByPlan(),
-      this.workoutRepository.countByLevel(),
-      this.studentRepository.findRecent(5),
+      this.studentRepository.countAll(ownerId),
+      this.planRepository.countActive(ownerId),
+      this.workoutRepository.countAll(ownerId),
+      this.studentRepository.countNewInCurrentMonth(ownerId),
+      this.planRepository.countStudentsByPlan(ownerId),
+      this.workoutRepository.countByLevel(ownerId),
+      this.studentRepository.findRecent(ownerId, 5),
     ]);
 
     return {

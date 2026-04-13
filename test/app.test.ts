@@ -29,6 +29,10 @@ function paginate<T>(items: T[], params: PaginationParams): PaginatedResponse<T>
   };
 }
 
+type OwnedPlan = Plan & { ownerId: string };
+type OwnedStudent = Student & { ownerId: string };
+type OwnedWorkout = Workout & { ownerId: string };
+
 class InMemoryUserRepository implements IUserRepository {
   users: UserRecord[] = [];
   passwordResetTokens: PasswordResetTokenRecord[] = [];
@@ -84,10 +88,11 @@ class InMemoryMailService implements IMailService {
 }
 
 class InMemoryPlanRepository implements IPlanRepository {
-  plans: Plan[] = [];
+  plans: OwnedPlan[] = [];
   async list(params: PlanListParams) {
     const search = params.search?.trim().toLowerCase();
     const filtered = this.plans.filter((plan) => {
+      if (plan.ownerId !== params.ownerId) return false;
       if (params.status && plan.status !== params.status) return false;
       if (search) {
         const haystack = `${plan.name} ${plan.description}`.toLowerCase();
@@ -97,28 +102,33 @@ class InMemoryPlanRepository implements IPlanRepository {
     });
     return paginate(filtered, params);
   }
-  async create(input: PlanInput) {
-    const plan = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), ...input };
+  async create(ownerId: string, input: PlanInput) {
+    const plan = { id: crypto.randomUUID(), ownerId, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), ...input };
     this.plans.unshift(plan);
     return plan;
   }
-  async findById(id: string) { return this.plans.find((plan) => plan.id === id) ?? null; }
-  async update(id: string, input: PlanInput) {
+  async findById(ownerId: string, id: string) { return this.plans.find((plan) => plan.id === id && plan.ownerId === ownerId) ?? null; }
+  async update(_ownerId: string, id: string, input: PlanInput) {
     const plan = this.plans.find((item) => item.id === id)!;
     Object.assign(plan, input, { updatedAt: new Date().toISOString() });
     return plan;
   }
-  async delete(id: string) { this.plans = this.plans.filter((plan) => plan.id !== id); }
-  async countActive() { return this.plans.filter((plan) => plan.status === 'ACTIVE').length; }
-  async countStudentsByPlan() { return this.plans.map((plan) => ({ name: plan.name, students: 0 })); }
+  async delete(_ownerId: string, id: string) { this.plans = this.plans.filter((plan) => plan.id !== id); }
+  async countActive(ownerId: string) { return this.plans.filter((plan) => plan.ownerId === ownerId && plan.status === 'ACTIVE').length; }
+  async countStudentsByPlan(ownerId: string) {
+    return this.plans
+      .filter((plan) => plan.ownerId === ownerId)
+      .map((plan) => ({ name: plan.name, students: 0 }));
+  }
 }
 
 class InMemoryStudentRepository implements IStudentRepository {
-  students: Student[] = [];
+  students: OwnedStudent[] = [];
   async list(params: StudentListParams) {
     const rawSearch = params.search?.trim().toLowerCase();
     const digits = rawSearch ? rawSearch.replace(/\D/g, '') : '';
     const filtered = this.students.filter((student) => {
+      if (student.ownerId !== params.ownerId) return false;
       if (params.status && student.status !== params.status) return false;
       if (params.planId && student.planId !== params.planId) return false;
       if (rawSearch) {
@@ -130,33 +140,37 @@ class InMemoryStudentRepository implements IStudentRepository {
     });
     return paginate(filtered, params);
   }
-  async create(input: StudentInput) {
-    const student = { id: crypto.randomUUID(), planName: undefined, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), ...input };
+  async create(ownerId: string, input: StudentInput) {
+    const student = { id: crypto.randomUUID(), ownerId, planName: undefined, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), ...input };
     this.students.unshift(student);
     return student;
   }
-  async findById(id: string) { return this.students.find((student) => student.id === id) ?? null; }
-  async findByEmail(email: string) { return this.students.find((student) => student.email === email) ?? null; }
-  async findByCpf(cpf: string) { return this.students.find((student) => student.cpf === cpf) ?? null; }
-  async update(id: string, input: StudentInput) {
+  async findById(ownerId: string, id: string) { return this.students.find((student) => student.id === id && student.ownerId === ownerId) ?? null; }
+  async findByEmail(ownerId: string, email: string) { return this.students.find((student) => student.ownerId === ownerId && student.email === email) ?? null; }
+  async findByCpf(ownerId: string, cpf: string) { return this.students.find((student) => student.ownerId === ownerId && student.cpf === cpf) ?? null; }
+  async update(_ownerId: string, id: string, input: StudentInput) {
     const student = this.students.find((item) => item.id === id)!;
     Object.assign(student, input, { updatedAt: new Date().toISOString() });
     return student;
   }
-  async delete(id: string) { this.students = this.students.filter((student) => student.id !== id); }
-  async countAll() { return this.students.length; }
-  async countByPlan(planId: string) { return this.students.filter((student) => student.planId === planId).length; }
-  async countNewInCurrentMonth() { return this.students.length; }
-  async findRecent(limit: number): Promise<DashboardMetrics['recentStudents']> {
-    return this.students.slice(0, limit).map((student) => ({ id: student.id, name: student.name, goal: student.goal, status: student.status, createdAt: student.createdAt }));
+  async delete(_ownerId: string, id: string) { this.students = this.students.filter((student) => student.id !== id); }
+  async countAll(ownerId: string) { return this.students.filter((student) => student.ownerId === ownerId).length; }
+  async countByPlan(ownerId: string, planId: string) { return this.students.filter((student) => student.ownerId === ownerId && student.planId === planId).length; }
+  async countNewInCurrentMonth(ownerId: string) { return this.students.filter((student) => student.ownerId === ownerId).length; }
+  async findRecent(ownerId: string, limit: number): Promise<DashboardMetrics['recentStudents']> {
+    return this.students
+      .filter((student) => student.ownerId === ownerId)
+      .slice(0, limit)
+      .map((student) => ({ id: student.id, name: student.name, goal: student.goal, status: student.status, createdAt: student.createdAt }));
   }
 }
 
 class InMemoryWorkoutRepository implements IWorkoutRepository {
-  workouts: Workout[] = [];
+  workouts: OwnedWorkout[] = [];
   async list(params: WorkoutListParams) {
     const rawSearch = params.search?.trim().toLowerCase();
     const filtered = this.workouts.filter((workout) => {
+      if (workout.ownerId !== params.ownerId) return false;
       if (params.level && workout.level !== params.level) return false;
       if (params.studentId && workout.studentId !== params.studentId) return false;
       if (rawSearch) {
@@ -167,21 +181,24 @@ class InMemoryWorkoutRepository implements IWorkoutRepository {
     });
     return paginate(filtered, params);
   }
-  async create(input: WorkoutInput) {
-    const workout = { id: crypto.randomUUID(), studentName: undefined, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), ...input };
+  async create(ownerId: string, input: WorkoutInput) {
+    const workout = { id: crypto.randomUUID(), ownerId, studentName: undefined, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), ...input };
     this.workouts.unshift(workout);
     return workout;
   }
-  async findById(id: string) { return this.workouts.find((workout) => workout.id === id) ?? null; }
-  async update(id: string, input: WorkoutInput) {
+  async findById(ownerId: string, id: string) { return this.workouts.find((workout) => workout.id === id && workout.ownerId === ownerId) ?? null; }
+  async update(_ownerId: string, id: string, input: WorkoutInput) {
     const workout = this.workouts.find((item) => item.id === id)!;
     Object.assign(workout, input, { updatedAt: new Date().toISOString() });
     return workout;
   }
-  async delete(id: string) { this.workouts = this.workouts.filter((workout) => workout.id !== id); }
-  async countAll() { return this.workouts.length; }
-  async countByLevel() {
-    return ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'].map((level) => ({ level: level as Workout['level'], workouts: this.workouts.filter((workout) => workout.level === level).length }));
+  async delete(_ownerId: string, id: string) { this.workouts = this.workouts.filter((workout) => workout.id !== id); }
+  async countAll(ownerId: string) { return this.workouts.filter((workout) => workout.ownerId === ownerId).length; }
+  async countByLevel(ownerId: string) {
+    return ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'].map((level) => ({
+      level: level as Workout['level'],
+      workouts: this.workouts.filter((workout) => workout.ownerId === ownerId && workout.level === level).length,
+    }));
   }
 }
 
@@ -512,6 +529,48 @@ describe('ShapeUp API', () => {
 
     expect(workout.status).toBe(201);
     expect(workout.body.studentId).toBe(student.body.id);
+  });
+
+  it('isola dados entre gestores diferentes', async () => {
+    const firstUser = await request(app).post('/api/auth/register').send({
+      name: 'Enzo',
+      email: 'enzo@shapeup.com',
+      password: 'ShapeUp@123',
+      confirmPassword: 'ShapeUp@123',
+      cpf: '39053344705',
+    });
+    const secondUser = await request(app).post('/api/auth/register').send({
+      name: 'Pedro',
+      email: 'pedro@shapeup.com',
+      password: 'ShapeUp@123',
+      confirmPassword: 'ShapeUp@123',
+      cpf: '11144477735',
+    });
+
+    const firstToken = firstUser.body.token as string;
+    const secondToken = secondUser.body.token as string;
+
+    const plan = await request(app).post('/api/plans').set('Authorization', `Bearer ${firstToken}`).send({
+      name: 'Plano Enzo',
+      description: 'Plano exclusivo da academia do Enzo.',
+      price: 159.9,
+      durationMonths: 6,
+      status: 'ACTIVE',
+    });
+
+    const firstList = await request(app).get('/api/plans').set('Authorization', `Bearer ${firstToken}`);
+    const secondList = await request(app).get('/api/plans').set('Authorization', `Bearer ${secondToken}`);
+    const secondGetById = await request(app).get(`/api/plans/${plan.body.id}`).set('Authorization', `Bearer ${secondToken}`);
+
+    expect(firstList.status).toBe(200);
+    expect(firstList.body.meta.totalItems).toBe(1);
+    expect(firstList.body.data[0].name).toBe('Plano Enzo');
+
+    expect(secondList.status).toBe(200);
+    expect(secondList.body.meta.totalItems).toBe(0);
+    expect(secondList.body.data).toHaveLength(0);
+
+    expect(secondGetById.status).toBe(404);
   });
 });
 

@@ -10,43 +10,44 @@ export class StudentService {
   ) {}
 
   list(
+    ownerId: string,
     page: number,
     pageSize: number,
     skip: number,
     filters?: { search?: string; status?: StudentStatus; planId?: string },
   ) {
-    return this.studentRepository.list({ page, pageSize, skip, ...filters });
+    return this.studentRepository.list({ ownerId, page, pageSize, skip, ...filters });
   }
 
-  async create(input: StudentInput) {
-    await this.validate(input);
-    return this.studentRepository.create({ ...input, email: input.email.toLowerCase(), cpf: normalizeCpf(input.cpf) });
+  async create(ownerId: string, input: StudentInput) {
+    await this.validate(ownerId, input);
+    return this.studentRepository.create(ownerId, { ...input, email: input.email.toLowerCase(), cpf: normalizeCpf(input.cpf) });
   }
 
-  async getById(id: string) {
-    return this.ensureExists(id);
+  async getById(ownerId: string, id: string) {
+    return this.ensureExists(ownerId, id);
   }
 
-  async update(id: string, input: StudentInput) {
-    await this.ensureExists(id);
-    await this.validate(input, id);
-    return this.studentRepository.update(id, { ...input, email: input.email.toLowerCase(), cpf: normalizeCpf(input.cpf) });
+  async update(ownerId: string, id: string, input: StudentInput) {
+    await this.ensureExists(ownerId, id);
+    await this.validate(ownerId, input, id);
+    return this.studentRepository.update(ownerId, id, { ...input, email: input.email.toLowerCase(), cpf: normalizeCpf(input.cpf) });
   }
 
-  async delete(id: string) {
-    await this.ensureExists(id);
-    await this.studentRepository.delete(id);
+  async delete(ownerId: string, id: string) {
+    await this.ensureExists(ownerId, id);
+    await this.studentRepository.delete(ownerId, id);
   }
 
-  async ensureExists(id: string) {
-    const student = await this.studentRepository.findById(id);
+  async ensureExists(ownerId: string, id: string) {
+    const student = await this.studentRepository.findById(ownerId, id);
     if (!student) {
       throw new AppError(404, 'Aluno nao encontrado.');
     }
     return student;
   }
 
-  private async validate(input: StudentInput, currentId?: string) {
+  private async validate(ownerId: string, input: StudentInput, currentId?: string) {
     if (!isValidEmail(input.email)) {
       throw new AppError(400, 'Informe um e-mail valido para o aluno.');
     }
@@ -55,15 +56,15 @@ export class StudentService {
       throw new AppError(400, 'Informe um CPF valido para o aluno.');
     }
 
-    const plan = await this.planRepository.findById(input.planId);
+    const plan = await this.planRepository.findById(ownerId, input.planId);
     if (!plan) {
       throw new AppError(400, 'Selecione um plano valido para o aluno.');
     }
 
     const normalizedCpf = normalizeCpf(input.cpf);
     const [emailOwner, cpfOwner] = await Promise.all([
-      this.studentRepository.findByEmail(input.email.toLowerCase()),
-      this.studentRepository.findByCpf(normalizedCpf),
+      this.studentRepository.findByEmail(ownerId, input.email.toLowerCase()),
+      this.studentRepository.findByCpf(ownerId, normalizedCpf),
     ]);
 
     if (emailOwner && emailOwner.id !== currentId) {

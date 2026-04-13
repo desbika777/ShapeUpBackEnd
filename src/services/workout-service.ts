@@ -9,44 +9,45 @@ export class WorkoutService {
   ) {}
 
   list(
+    ownerId: string,
     page: number,
     pageSize: number,
     skip: number,
     filters?: { search?: string; level?: WorkoutLevel; studentId?: string },
   ) {
-    return this.workoutRepository.list({ page, pageSize, skip, ...filters });
+    return this.workoutRepository.list({ ownerId, page, pageSize, skip, ...filters });
   }
 
-  async create(input: WorkoutInput) {
-    await this.validate(input);
-    return this.workoutRepository.create(input);
+  async create(ownerId: string, input: WorkoutInput) {
+    await this.validate(ownerId, input);
+    return this.workoutRepository.create(ownerId, input);
   }
 
-  async getById(id: string) {
-    return this.ensureExists(id);
+  async getById(ownerId: string, id: string) {
+    return this.ensureExists(ownerId, id);
   }
 
-  async update(id: string, input: WorkoutInput) {
-    await this.ensureExists(id);
-    await this.validate(input);
-    return this.workoutRepository.update(id, input);
+  async update(ownerId: string, id: string, input: WorkoutInput) {
+    await this.ensureExists(ownerId, id);
+    await this.validate(ownerId, input);
+    return this.workoutRepository.update(ownerId, id, input);
   }
 
-  async delete(id: string) {
-    await this.ensureExists(id);
-    await this.workoutRepository.delete(id);
+  async delete(ownerId: string, id: string) {
+    await this.ensureExists(ownerId, id);
+    await this.workoutRepository.delete(ownerId, id);
   }
 
-  async ensureExists(id: string) {
-    const workout = await this.workoutRepository.findById(id);
+  async ensureExists(ownerId: string, id: string) {
+    const workout = await this.workoutRepository.findById(ownerId, id);
     if (!workout) {
       throw new AppError(404, 'Treino nao encontrado.');
     }
     return workout;
   }
 
-  private async validate(input: WorkoutInput) {
-    const student = await this.studentRepository.findById(input.studentId);
+  private async validate(ownerId: string, input: WorkoutInput) {
+    const student = await this.studentRepository.findById(ownerId, input.studentId);
     if (!student) {
       throw new AppError(400, 'Selecione um aluno valido para o treino.');
     }

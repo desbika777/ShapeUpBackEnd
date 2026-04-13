@@ -16,10 +16,14 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   passwordResetTokens PasswordResetToken[]
+  plans        Plan[]
+  students     Student[]
+  workouts     Workout[]
 }
 
 model Plan {
   id             String    @id @default(cuid())
+  ownerId        String
   name           String
   description    String
   price          Decimal   @db.Decimal(10, 2)
@@ -27,14 +31,18 @@ model Plan {
   status         PlanStatus
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  owner          User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   students       Student[]
+
+  @@index([ownerId])
 }
 
 model Student {
   id        String        @id @default(cuid())
+  ownerId   String
   name      String
-  email     String        @unique
-  cpf       String        @unique
+  email     String
+  cpf       String
   phone     String
   birthDate DateTime
   goal      String
@@ -42,12 +50,19 @@ model Student {
   planId    String
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
+  owner     User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   plan      Plan          @relation(fields: [planId], references: [id], onDelete: Restrict)
   workouts  Workout[]
+
+  @@unique([ownerId, email])
+  @@unique([ownerId, cpf])
+  @@index([ownerId])
+  @@index([ownerId, planId])
 }
 
 model Workout {
   id        String       @id @default(cuid())
+  ownerId   String
   studentId String
   title     String
   objective String
@@ -57,7 +72,11 @@ model Workout {
   endDate   DateTime
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+  owner     User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([ownerId, studentId])
 }
 
 model PasswordResetToken {

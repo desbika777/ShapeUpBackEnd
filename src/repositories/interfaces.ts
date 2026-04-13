@@ -20,17 +20,20 @@ export type PaginationParams = {
 };
 
 export type PlanListParams = PaginationParams & {
+  ownerId: string;
   search?: string;
   status?: PlanStatus;
 };
 
 export type StudentListParams = PaginationParams & {
+  ownerId: string;
   search?: string;
   status?: StudentStatus;
   planId?: string;
 };
 
 export type WorkoutListParams = PaginationParams & {
+  ownerId: string;
   search?: string;
   level?: WorkoutLevel;
   studentId?: string;
@@ -63,34 +66,34 @@ export interface IUserRepository {
 
 export interface IPlanRepository {
   list(params: PlanListParams): Promise<PaginatedResponse<Plan>>;
-  create(input: PlanInput): Promise<Plan>;
-  findById(id: string): Promise<Plan | null>;
-  update(id: string, input: PlanInput): Promise<Plan>;
-  delete(id: string): Promise<void>;
-  countActive(): Promise<number>;
-  countStudentsByPlan(): Promise<Array<{ name: string; students: number }>>;
+  create(ownerId: string, input: PlanInput): Promise<Plan>;
+  findById(ownerId: string, id: string): Promise<Plan | null>;
+  update(ownerId: string, id: string, input: PlanInput): Promise<Plan>;
+  delete(ownerId: string, id: string): Promise<void>;
+  countActive(ownerId: string): Promise<number>;
+  countStudentsByPlan(ownerId: string): Promise<Array<{ name: string; students: number }>>;
 }
 
 export interface IStudentRepository {
   list(params: StudentListParams): Promise<PaginatedResponse<Student>>;
-  create(input: StudentInput): Promise<Student>;
-  findById(id: string): Promise<Student | null>;
-  findByEmail(email: string): Promise<Student | null>;
-  findByCpf(cpf: string): Promise<Student | null>;
-  update(id: string, input: StudentInput): Promise<Student>;
-  delete(id: string): Promise<void>;
-  countAll(): Promise<number>;
-  countByPlan(planId: string): Promise<number>;
-  countNewInCurrentMonth(): Promise<number>;
-  findRecent(limit: number): Promise<DashboardMetrics['recentStudents']>;
+  create(ownerId: string, input: StudentInput): Promise<Student>;
+  findById(ownerId: string, id: string): Promise<Student | null>;
+  findByEmail(ownerId: string, email: string): Promise<Student | null>;
+  findByCpf(ownerId: string, cpf: string): Promise<Student | null>;
+  update(ownerId: string, id: string, input: StudentInput): Promise<Student>;
+  delete(ownerId: string, id: string): Promise<void>;
+  countAll(ownerId: string): Promise<number>;
+  countByPlan(ownerId: string, planId: string): Promise<number>;
+  countNewInCurrentMonth(ownerId: string): Promise<number>;
+  findRecent(ownerId: string, limit: number): Promise<DashboardMetrics['recentStudents']>;
 }
 
 export interface IWorkoutRepository {
   list(params: WorkoutListParams): Promise<PaginatedResponse<Workout>>;
-  create(input: WorkoutInput): Promise<Workout>;
-  findById(id: string): Promise<Workout | null>;
-  update(id: string, input: WorkoutInput): Promise<Workout>;
-  delete(id: string): Promise<void>;
-  countAll(): Promise<number>;
-  countByLevel(): Promise<Array<{ level: Workout['level']; workouts: number }>>;
+  create(ownerId: string, input: WorkoutInput): Promise<Workout>;
+  findById(ownerId: string, id: string): Promise<Workout | null>;
+  update(ownerId: string, id: string, input: WorkoutInput): Promise<Workout>;
+  delete(ownerId: string, id: string): Promise<void>;
+  countAll(ownerId: string): Promise<number>;
+  countByLevel(ownerId: string): Promise<Array<{ level: Workout['level']; workouts: number }>>;
 }

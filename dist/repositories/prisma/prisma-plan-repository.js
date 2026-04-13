@@ -22,6 +22,7 @@ function mapPlan(plan) {
 export class PrismaPlanRepository {
     async list(params) {
         const where = {
+            ownerId: params.ownerId,
             ...(params.status ? { status: params.status } : {}),
             ...(params.search ? {
                 OR: [
@@ -41,26 +42,29 @@ export class PrismaPlanRepository {
         ]);
         return { data: items.map(mapPlan), meta: meta(totalItems, params.page, params.pageSize) };
     }
-    async create(input) {
-        const created = await prisma.plan.create({ data: input });
+    async create(ownerId, input) {
+        const created = await prisma.plan.create({ data: { ownerId, ...input } });
         return mapPlan(created);
     }
-    async findById(id) {
-        const plan = await prisma.plan.findUnique({ where: { id } });
+    async findById(ownerId, id) {
+        const plan = await prisma.plan.findFirst({ where: { id, ownerId } });
         return plan ? mapPlan(plan) : null;
     }
-    async update(id, input) {
+    async update(_ownerId, id, input) {
         const updated = await prisma.plan.update({ where: { id }, data: input });
         return mapPlan(updated);
     }
-    async delete(id) {
+    async delete(_ownerId, id) {
         await prisma.plan.delete({ where: { id } });
     }
-    async countActive() {
-        return prisma.plan.count({ where: { status: 'ACTIVE' } });
+    async countActive(ownerId) {
+        return prisma.plan.count({ where: { ownerId, status: 'ACTIVE' } });
     }
-    async countStudentsByPlan() {
-        const plans = await prisma.plan.findMany({ include: { _count: { select: { students: true } } } });
+    async countStudentsByPlan(ownerId) {
+        const plans = await prisma.plan.findMany({
+            where: { ownerId },
+            include: { _count: { select: { students: true } } },
+        });
         return plans.map((plan) => ({ name: plan.name, students: plan._count.students }));
     }
 }

@@ -36,6 +36,7 @@ function mapPlan(plan: {
 export class PrismaPlanRepository implements IPlanRepository {
   async list(params: PlanListParams): Promise<PaginatedResponse<Plan>> {
     const where = {
+      ownerId: params.ownerId,
       ...(params.status ? { status: params.status } : {}),
       ...(params.search ? {
         OR: [
@@ -58,31 +59,34 @@ export class PrismaPlanRepository implements IPlanRepository {
     return { data: items.map(mapPlan), meta: meta(totalItems, params.page, params.pageSize) };
   }
 
-  async create(input: PlanInput) {
-    const created = await prisma.plan.create({ data: input });
+  async create(ownerId: string, input: PlanInput) {
+    const created = await prisma.plan.create({ data: { ownerId, ...input } });
     return mapPlan(created);
   }
 
-  async findById(id: string) {
-    const plan = await prisma.plan.findUnique({ where: { id } });
+  async findById(ownerId: string, id: string) {
+    const plan = await prisma.plan.findFirst({ where: { id, ownerId } });
     return plan ? mapPlan(plan) : null;
   }
 
-  async update(id: string, input: PlanInput) {
+  async update(_ownerId: string, id: string, input: PlanInput) {
     const updated = await prisma.plan.update({ where: { id }, data: input });
     return mapPlan(updated);
   }
 
-  async delete(id: string) {
+  async delete(_ownerId: string, id: string) {
     await prisma.plan.delete({ where: { id } });
   }
 
-  async countActive() {
-    return prisma.plan.count({ where: { status: 'ACTIVE' } });
+  async countActive(ownerId: string) {
+    return prisma.plan.count({ where: { ownerId, status: 'ACTIVE' } });
   }
 
-  async countStudentsByPlan() {
-    const plans = await prisma.plan.findMany({ include: { _count: { select: { students: true } } } });
+  async countStudentsByPlan(ownerId: string) {
+    const plans = await prisma.plan.findMany({
+      where: { ownerId },
+      include: { _count: { select: { students: true } } },
+    });
     return plans.map((plan) => ({ name: plan.name, students: plan._count.students }));
   }
 }

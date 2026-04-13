@@ -6,29 +6,29 @@ export class PlanService {
         this.repository = repository;
         this.studentRepository = studentRepository;
     }
-    list(page, pageSize, skip, filters) {
-        return this.repository.list({ page, pageSize, skip, ...filters });
+    list(ownerId, page, pageSize, skip, filters) {
+        return this.repository.list({ ownerId, page, pageSize, skip, ...filters });
     }
-    create(input) {
-        return this.repository.create(input);
+    create(ownerId, input) {
+        return this.repository.create(ownerId, input);
     }
-    async getById(id) {
-        return this.ensureExists(id);
+    async getById(ownerId, id) {
+        return this.ensureExists(ownerId, id);
     }
-    async update(id, input) {
-        await this.ensureExists(id);
-        return this.repository.update(id, input);
+    async update(ownerId, id, input) {
+        await this.ensureExists(ownerId, id);
+        return this.repository.update(ownerId, id, input);
     }
-    async delete(id) {
-        const resource = await this.ensureExists(id);
-        const linkedStudents = await this.studentRepository.countByPlan(resource.id);
+    async delete(ownerId, id) {
+        const resource = await this.ensureExists(ownerId, id);
+        const linkedStudents = await this.studentRepository.countByPlan(ownerId, resource.id);
         if (linkedStudents > 0) {
             throw new AppError(409, 'Nao e possivel excluir um plano vinculado a alunos.');
         }
-        await this.repository.delete(id);
+        await this.repository.delete(ownerId, id);
     }
-    async ensureExists(id) {
-        const resource = await this.repository.findById(id);
+    async ensureExists(ownerId, id) {
+        const resource = await this.repository.findById(ownerId, id);
         if (!resource) {
             throw new AppError(404, 'Plano nao encontrado.');
         }

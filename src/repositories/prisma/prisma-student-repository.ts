@@ -47,6 +47,7 @@ export class PrismaStudentRepository implements IStudentRepository {
     const cpfDigits = rawSearch ? rawSearch.replace(/\D/g, '') : '';
 
     const where = {
+      ownerId: params.ownerId,
       ...(params.status ? { status: params.status } : {}),
       ...(params.planId ? { planId: params.planId } : {}),
       ...(rawSearch ? {
@@ -72,27 +73,40 @@ export class PrismaStudentRepository implements IStudentRepository {
     return { data: items.map(mapStudent), meta: meta(totalItems, params.page, params.pageSize) };
   }
 
-  async create(input: StudentInput) {
-    const created = await prisma.student.create({ data: { ...input, birthDate: new Date(input.birthDate) }, include: { plan: true } });
+  async create(ownerId: string, input: StudentInput) {
+    const created = await prisma.student.create({
+      data: {
+        ownerId,
+        ...input,
+        birthDate: new Date(input.birthDate),
+      },
+      include: { plan: true },
+    });
     return mapStudent(created);
   }
 
-  async findById(id: string) {
-    const student = await prisma.student.findUnique({ where: { id }, include: { plan: true } });
+  async findById(ownerId: string, id: string) {
+    const student = await prisma.student.findFirst({ where: { id, ownerId }, include: { plan: true } });
     return student ? mapStudent(student) : null;
   }
 
-  async findByEmail(email: string) {
-    const student = await prisma.student.findUnique({ where: { email }, include: { plan: true } });
+  async findByEmail(ownerId: string, email: string) {
+    const student = await prisma.student.findUnique({
+      where: { ownerId_email: { ownerId, email } },
+      include: { plan: true },
+    });
     return student ? mapStudent(student) : null;
   }
 
-  async findByCpf(cpf: string) {
-    const student = await prisma.student.findUnique({ where: { cpf }, include: { plan: true } });
+  async findByCpf(ownerId: string, cpf: string) {
+    const student = await prisma.student.findUnique({
+      where: { ownerId_cpf: { ownerId, cpf } },
+      include: { plan: true },
+    });
     return student ? mapStudent(student) : null;
   }
 
-  async update(id: string, input: StudentInput) {
+  async update(_ownerId: string, id: string, input: StudentInput) {
     const updated = await prisma.student.update({
       where: { id },
       data: { ...input, birthDate: new Date(input.birthDate) },
@@ -101,22 +115,23 @@ export class PrismaStudentRepository implements IStudentRepository {
     return mapStudent(updated);
   }
 
-  async delete(id: string) {
+  async delete(_ownerId: string, id: string) {
     await prisma.student.delete({ where: { id } });
   }
 
-  async countAll() {
-    return prisma.student.count();
+  async countAll(ownerId: string) {
+    return prisma.student.count({ where: { ownerId } });
   }
 
-  async countByPlan(planId: string) {
-    return prisma.student.count({ where: { planId } });
+  async countByPlan(ownerId: string, planId: string) {
+    return prisma.student.count({ where: { ownerId, planId } });
   }
 
-  async countNewInCurrentMonth() {
+  async countNewInCurrentMonth(ownerId: string) {
     const now = new Date();
     return prisma.student.count({
       where: {
+        ownerId,
         createdAt: {
           gte: new Date(now.getFullYear(), now.getMonth(), 1),
         },
@@ -124,8 +139,12 @@ export class PrismaStudentRepository implements IStudentRepository {
     });
   }
 
-  async findRecent(limit: number): Promise<DashboardMetrics['recentStudents']> {
-    const students = await prisma.student.findMany({ take: limit, orderBy: { createdAt: 'desc' } });
+  async findRecent(ownerId: string, limit: number): Promise<DashboardMetrics['recentStudents']> {
+    const students = await prisma.student.findMany({
+      where: { ownerId },
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+    });
     return students.map((student) => ({
       id: student.id,
       name: student.name,
